@@ -668,13 +668,13 @@ const priceInput = (id, val, ph) => `<input class="inp num" style="max-width:150
 function prodPricesModal(p){
   modal(mhead(`${esc(p.ad)}: müşteri fiyatları`, `Standart fiyat <span class="num">${money(p.fiyat)} / ${p.birim}</span>. Boş bırakılan müşteri standart fiyattan alır.`) + `<div class="stack">
     <div class="tablewrap"><table><thead><tr><th>Müşteri</th><th>Özel fiyat (TL / ${p.birim})</th></tr></thead><tbody>
-    ${db.customers.map(c=>`<tr><td>${esc(c.firma)}</td><td>${priceInput("pp-"+c.id, c.fiyatlar&&c.fiyatlar[p.id], "Standart: "+qty(p.fiyat))}</td></tr>`).join("")}
+    ${db.customers.map(c=>`<tr><td>${esc(c.firma)}</td><td>${priceInput("pp-"+c.id, c.fiyatlar&&c.fiyatlar[p.id], qty(p.fiyat)+" (standart)")}</td></tr>`).join("")}
     </tbody></table></div><div class="row"><button class="btn" data-act="close">Vazgeç</button><button class="btn primary" data-act="prodPricesSave" data-p="${p.id}">Fiyatları kaydet</button></div></div>`, true);
 }
 function custPricesModal(c){
   modal(mhead(`${esc(c.firma)}: özel fiyatlar`, "Boş bırakılan ürün standart fiyattan satılır.") + `<div class="stack">
     <div class="tablewrap"><table><thead><tr><th>Ürün</th><th>Standart</th><th>Bu müşteriye fiyat (TL)</th></tr></thead><tbody>
-    ${db.products.map(p=>`<tr><td>${esc(p.ad)}</td><td class="num small">${money(p.fiyat)} / ${p.birim}</td><td>${priceInput("cp-"+p.id, c.fiyatlar&&c.fiyatlar[p.id], "Standart")}</td></tr>`).join("")}
+    ${db.products.map(p=>`<tr><td>${esc(p.ad)}</td><td class="num small">${money(p.fiyat)} / ${p.birim}</td><td>${priceInput("cp-"+p.id, c.fiyatlar&&c.fiyatlar[p.id], qty(p.fiyat)+" (standart)")}</td></tr>`).join("")}
     </tbody></table></div><div class="row"><button class="btn" data-act="close">Vazgeç</button><button class="btn primary" data-act="custPricesSave" data-id="${c.id}">Fiyatları kaydet</button></div></div>`, true);
 }
 
