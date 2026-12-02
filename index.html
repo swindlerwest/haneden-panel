@@ -163,12 +163,71 @@ tr.clickrow:hover td{background:var(--soft)}
 footer{border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
 footer .wrap{padding-block:20px;display:flex;flex-wrap:wrap;gap:8px 20px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* ---------- telefon düzeni ---------- */
+@media (max-width:760px){ .line .pfiyat{grid-column:1/-1} .line .x{justify-self:end} .line .tt{align-self:center} }
+@media (max-width:640px){
+  main{padding-block:16px 48px}
+  h1{font-size:1.5rem} h2{font-size:1.15rem}
+  .card{padding:14px;border-radius:12px}
+  .demo .wrap{padding-block:5px;font-size:12px}
+  .demo-long{display:none}
+  header.site .wrap{padding-block:8px;gap:10px}
+  .logo b{font-size:1.02rem} .logo small{font-size:8.5px;letter-spacing:.18em}
+  .login-btn{padding:8px 12px;font-size:13px}
+  .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;border:0;overflow:visible;margin-bottom:16px}
+  .tabs a,.tabs button{border:1px solid var(--line);border-radius:10px;background:var(--surface);text-align:center;padding:9px 4px;font-size:13px;white-space:normal;line-height:1.25;display:flex;align-items:center;justify-content:center}
+  .tabs .on{background:var(--leaf);color:var(--leaf-ink);border-color:var(--leaf)}
+  .tiles{grid-template-columns:1fr 1fr;gap:8px}
+  .tiles .tile{padding:12px}
+  .tiles .tile:last-child:nth-child(odd){grid-column:1/-1}
+  .tile .v{font-size:1.15rem}
+  .balance{padding:18px;border-radius:14px}
+  .balance .btn{width:100%}
+  .total-bar{font-size:16px}
+  .order summary{padding:12px}
+  .order .body{padding:0 12px 12px}
+  .modal{padding:16px;border-radius:14px}
+  .ov{padding:8px;align-items:end}
+  /* tablolar kart görünümüne geçer */
+  .tablewrap:has(> table[class^="t-"]){border:0;background:none;overflow:visible;border-radius:0}
+  table[class^="t-"] thead{display:none}
+  table[class^="t-"], table[class^="t-"] tbody{display:block}
+  table[class^="t-"] tr{display:grid;gap:6px 10px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px}
+  table[class^="t-"] td{border:0;padding:0;text-align:left;width:auto!important}
+  table[class^="t-"] td:empty{display:none}
+  table[class^="t-"] .row{justify-content:flex-start!important;flex-wrap:wrap!important}
+  .t-cust tr{grid-template-columns:1fr auto;grid-template-areas:"a b" "d c" "e e"}
+  .t-cust td:nth-child(1){grid-area:a} .t-cust td:nth-child(2){grid-area:b;text-align:right;font-size:16px}
+  .t-cust td:nth-child(3){grid-area:c;text-align:right;color:var(--muted)} .t-cust td:nth-child(3)::before{content:"Son sipariş: "}
+  .t-cust td:nth-child(4){grid-area:d} .t-cust td:nth-child(5){grid-area:e}
+  .t-cust td:nth-child(5) .btn,.t-prep td:nth-child(4) .btn,.t-prod td:nth-child(5) .btn{flex:1}
+  .t-prep tr{grid-template-columns:24px 1fr auto;grid-template-areas:"k i m" "e e e"}
+  .t-prep td:nth-child(1){grid-area:k} .t-prep td:nth-child(2){grid-area:i} .t-prep td:nth-child(3){grid-area:m;font-weight:700} .t-prep td:nth-child(4){grid-area:e}
+  .t-prod tr{grid-template-columns:1fr auto;grid-template-areas:"a b" "c c" "d d" "e e"}
+  .t-prod td:nth-child(1){grid-area:a} .t-prod td:nth-child(2){grid-area:b;color:var(--muted)} .t-prod td:nth-child(2)::before{content:"Birim: "}
+  .t-prod td:nth-child(3){grid-area:c} .t-prod td:nth-child(3) .inp{max-width:none!important;flex:1}
+  .t-prod td:nth-child(4){grid-area:d;color:var(--muted)} .t-prod td:nth-child(4)::before{content:"Özel fiyatlı: "}
+  .t-prod td:nth-child(5){grid-area:e}
+  .t-rcp tr{grid-template-columns:24px 1fr auto;grid-template-areas:"k f b" "k t t";padding:10px 12px}
+  .t-rcp td:nth-child(1){grid-area:k} .t-rcp td:nth-child(2){grid-area:f} .t-rcp td:nth-child(3){grid-area:t;color:var(--muted)} .t-rcp td:nth-child(4){grid-area:b;text-align:right}
+  .t-led tr{grid-template-columns:1fr auto;grid-template-areas:"b c" "a e"}
+  .t-led td:nth-child(1){grid-area:a;color:var(--muted);font-size:13px} .t-led td:nth-child(2){grid-area:b}
+  .t-led td:nth-child(3),.t-led td:nth-child(4){grid-area:c;text-align:right;font-weight:700}
+  .t-led td:nth-child(5){grid-area:e;text-align:right;font-size:13px} .t-led td:nth-child(5)::before{content:"Bakiye: ";color:var(--muted)}
+  .t-items tr{grid-template-columns:auto 1fr auto;grid-template-areas:"a a d" "b c c";border:0;border-bottom:1px solid var(--line);border-radius:0;padding:8px 0;margin:0;background:none}
+  .t-items tr:last-child{border-bottom:0}
+  .t-items td:nth-child(1){grid-area:a;font-weight:600} .t-items td:nth-child(4){grid-area:d;text-align:right;font-weight:700}
+  .t-items td:nth-child(2){grid-area:b;color:var(--muted);font-size:13px} .t-items td:nth-child(3){grid-area:c;color:var(--muted);font-size:13px} .t-items td:nth-child(3)::before{content:"× "}
+  .t-cprice tr{grid-template-columns:1fr auto;grid-template-areas:"a b" "c c"}
+  .t-cprice td:nth-child(1){grid-area:a;font-weight:600} .t-cprice td:nth-child(2){grid-area:b;color:var(--muted)} .t-cprice td:nth-child(3){grid-area:c} .t-cprice .inp{max-width:none!important}
+}
+
 </style>
 
 </head>
 <body>
 <div class="demo"><div class="wrap">
-  <span><b>Deneme sürümü.</b> Veriler örnek, ödeme gerçek değil. Kayıtlar sadece bu tarayıcıda tutulur.</span>
+  <span><b>Deneme sürümü.</b> <span class="demo-long">Veriler örnek, ödeme gerçek değil. Kayıtlar sadece bu tarayıcıda tutulur.</span></span>
   <span class="sp"></span>
   <a class="linkbtn" href="#yonetim">Yönetim paneli</a>
   <button class="linkbtn" data-act="reset">Örnek verileri sıfırla</button>
@@ -414,7 +473,7 @@ function orderCard(o, open){
   return `<details class="order" ${open?"open":""}><summary>
     <span class="chev">▸</span><span class="no">Sipariş #${o.no}</span><span class="muted small">${fdate(o.tarih)}</span>${statusPill(o.durum)}
     <span class="tot num" ${live(o)?"":'style="text-decoration:line-through;opacity:.6"'}>${money(t)}</span></summary>
-    <div class="body"><div class="tablewrap" style="border:0"><table><thead><tr><th>Ürün</th><th class="r">Miktar</th><th class="r">Birim fiyat</th><th class="r">Tutar</th></tr></thead><tbody>
+    <div class="body"><div class="tablewrap" style="border:0"><table class="t-items"><thead><tr><th>Ürün</th><th class="r">Miktar</th><th class="r">Birim fiyat</th><th class="r">Tutar</th></tr></thead><tbody>
     ${o.kalemler.map(k=>`<tr><td>${esc(k.ad)}</td><td class="r num">${qty(k.miktar)} ${k.birim}</td><td class="r num">${money(k.fiyat)} / ${k.birim}</td><td class="r num">${money(num(k.miktar)*num(k.fiyat))}</td></tr>`).join("")}
     </tbody></table></div>${o.not?`<p class="small muted" style="margin-top:8px">Not: ${esc(o.not)}</p>`:""}
     ${isAdmin()?`<div class="row" style="gap:6px;margin-top:10px"><button class="btn sm" data-act="orderEdit" data-o="${o.id}">Düzenle</button>${live(o)?`<button class="btn sm danger" data-act="orderCancel" data-o="${o.id}">Siparişi iptal et</button>`:`<button class="btn sm" data-act="orderRestore" data-o="${o.id}">İptali geri al</button>`}</div>`:""}</div></details>`;
@@ -462,7 +521,7 @@ function ledgerModal(ref){
 function ledgerTable(cid){
   const rows = ledgerRows(cid);
   if(!rows.length) return `<div class="card empty">Hareket yok.</div>`;
-  return `<div class="tablewrap"><table><thead><tr><th>Tarih</th><th>Açıklama</th><th class="r">Borç</th><th class="r">Ödeme</th><th class="r">Bakiye</th></tr></thead><tbody>
+  return `<div class="tablewrap"><table class="t-led"><thead><tr><th>Tarih</th><th>Açıklama</th><th class="r">Borç</th><th class="r">Ödeme</th><th class="r">Bakiye</th></tr></thead><tbody>
   ${rows.map(r=>`<tr class="clickrow" data-act="ledgerOpen" data-ref="${r.ref}" tabindex="0" title="Detayı gör"><td class="num" style="white-space:nowrap">${fdate(r.tarih)}</td><td><span style="color:var(--leaf);font-weight:600">${esc(r.ack)}</span> <span class="muted">›</span></td><td class="r num">${r.borc?money(r.borc):""}</td><td class="r num" style="color:var(--ok)">${r.alacak?money(r.alacak):""}</td><td class="r num"><b>${money(r.bakiye)}</b></td></tr>`).join("")}
   </tbody></table></div>`;
 }
@@ -528,7 +587,7 @@ function prepPanel(){
     <div class="row" style="justify-content:space-between"><div><h2>Hazırlanan siparişler</h2><p class="small muted">${list.length} sipariş teslim bekliyor. Teslim edilmeyecek olanın işaretini kaldırın.</p></div>
     <div class="row" style="gap:6px"><button class="btn sm" data-act="prepAll">Tümünü seç</button><button class="btn sm" data-act="prepNone">Temizle</button></div></div>
     ${days.map(d=>`<div class="stack" style="gap:6px"><div class="eyebrow">${d===today()?"Bugün · ":""}${fdate(d)}</div>
-      <div class="tablewrap"><table><tbody>${list.filter(o=>o.tarih===d).map(o=>{ const c=cust(o.cid); return `<tr>
+      <div class="tablewrap"><table class="t-prep"><tbody>${list.filter(o=>o.tarih===d).map(o=>{ const c=cust(o.cid); return `<tr>
         <td style="width:44px"><input type="checkbox" class="prepChk" id="pr-${o.id}" data-id="${o.id}" ${!prepEx.has(o.id)?"checked":""} style="width:20px;height:20px"></td>
         <td><label for="pr-${o.id}"><b>${esc(c?c.firma:"?")}</b> <span class="muted small">#${o.no}</span><br><span class="small muted">${o.kalemler.map(k=>`${qty(k.miktar)} ${k.birim} ${esc(k.ad)}`).join(", ")}</span></label></td>
         <td class="r num">${money(orderTotal(o))}</td>
@@ -559,7 +618,7 @@ function adminCustomers(){
       <div class="card tile"><div class="eyebrow">Müşteri</div><div class="v num">${db.customers.length}</div></div>
     </div>
     <div class="row" style="justify-content:space-between"><h2>Müşteri listesi</h2><button class="btn primary" data-act="newCust">+ Yeni müşteri</button></div>
-    <div class="tablewrap"><table><thead><tr><th>Firma</th><th class="r">Bakiye</th><th>Son sipariş</th><th>Durum</th><th></th></tr></thead><tbody>${rows||`<tr><td colspan="5" class="empty">Müşteri yok</td></tr>`}</tbody></table></div>
+    <div class="tablewrap"><table class="t-cust"><thead><tr><th>Firma</th><th class="r">Bakiye</th><th>Son sipariş</th><th>Durum</th><th></th></tr></thead><tbody>${rows||`<tr><td colspan="5" class="empty">Müşteri yok</td></tr>`}</tbody></table></div>
     <p class="small muted">Bakiye = toplam satış − toplam tahsilat. Kırmızı tutar müşterinin size borcudur.</p>
   </div>`;
 }
@@ -569,7 +628,7 @@ function lineHtml(l,i){
     <label class="f pname">Ürün<select class="inp" data-f="pid"><option value="">Ürün seçin</option>${db.products.map(p=>`<option value="${p.id}" ${l.pid===p.id?"selected":""}>${esc(p.ad)}</option>`).join("")}<option value="__diger" ${l.pid==="__diger"?"selected":""}>Listede yok, elle yaz</option></select>${l.pid==="__diger"?`<input class="inp" data-f="ad" value="${esc(l.ad)}" placeholder="Ürün adını yazın" style="margin-top:6px">`:""}</label>
     <label class="f">Birim<select class="inp" data-f="birim"><option value="kg" ${l.birim==="kg"?"selected":""}>kg</option><option value="adet" ${l.birim==="adet"?"selected":""}>adet</option></select></label>
     <label class="f">Miktar<input class="inp num" inputmode="decimal" data-f="miktar" value="${esc(l.miktar)}"></label>
-    <label class="f"><span>Birim fiyat (TL) <span data-src style="font-weight:500">${l.src||""}</span></span><div class="row" style="flex-wrap:nowrap;gap:6px"><input class="inp num" inputmode="decimal" data-f="fiyat" value="${esc(l.fiyat)}" ${l.locked&&!l.edit?"readonly style=\"opacity:.75\"":""}>${l.locked&&!l.edit?`<button type="button" class="btn sm" data-act="editPrice" data-i="${i}" title="Fiyatı düzenle">Düzenle</button>`:""}</div></label>
+    <label class="f pfiyat"><span>Birim fiyat (TL) <span data-src style="font-weight:500">${l.src||""}</span></span><div class="row" style="flex-wrap:nowrap;gap:6px"><input class="inp num" inputmode="decimal" data-f="fiyat" value="${esc(l.fiyat)}" ${l.locked&&!l.edit?"readonly style=\"opacity:.75\"":""}>${l.locked&&!l.edit?`<button type="button" class="btn sm" data-act="editPrice" data-i="${i}" title="Fiyatı düzenle">Düzenle</button>`:""}</div></label>
     <div class="tt num" data-tt>${money(num(l.miktar)*num(l.fiyat))}</div>
     <button class="x" type="button" data-act="rmLine" data-i="${i}" aria-label="Satırı sil" title="Satırı sil">×</button>
   </div>`;
@@ -652,7 +711,7 @@ function adminProducts(){
   const ozelSay = p => db.customers.filter(c=>c.fiyatlar && c.fiyatlar[p.id]>0).length;
   return `<div class="stack" style="gap:22px">
   <p class="muted small">Standart fiyat herkese uygulanır. Bir müşteriye farklı fiyat verdiyseniz satış girerken o fiyat otomatik gelir, vermediyseniz standart fiyat gelir.</p>
-  <div class="tablewrap"><table><thead><tr><th>Ürün</th><th>Birim</th><th>Standart fiyat (TL)</th><th>Özel fiyatlı müşteri</th><th></th></tr></thead><tbody>
+  <div class="tablewrap"><table class="t-prod"><thead><tr><th>Ürün</th><th>Birim</th><th>Standart fiyat (TL)</th><th>Özel fiyatlı müşteri</th><th></th></tr></thead><tbody>
   ${db.products.map(p=>`<tr><td><b>${esc(p.ad)}</b></td><td>${p.birim}</td>
     <td><div class="row" style="flex-wrap:nowrap;gap:6px"><input class="inp num" style="max-width:130px;min-height:38px;padding:7px 10px" inputmode="decimal" id="sp-${p.id}" value="${p.fiyat}"><button class="btn sm" data-act="stdSave" data-p="${p.id}">Kaydet</button></div></td>
     <td class="small">${ozelSay(p)} müşteri</td>
@@ -673,7 +732,7 @@ function prodPricesModal(p){
 }
 function custPricesModal(c){
   modal(mhead(`${esc(c.firma)}: özel fiyatlar`, "Boş bırakılan ürün standart fiyattan satılır.") + `<div class="stack">
-    <div class="tablewrap"><table><thead><tr><th>Ürün</th><th>Standart</th><th>Bu müşteriye fiyat (TL)</th></tr></thead><tbody>
+    <div class="tablewrap"><table class="t-cprice"><thead><tr><th>Ürün</th><th>Standart</th><th>Bu müşteriye fiyat (TL)</th></tr></thead><tbody>
     ${db.products.map(p=>`<tr><td>${esc(p.ad)}</td><td class="num small">${money(p.fiyat)} / ${p.birim}</td><td>${priceInput("cp-"+p.id, c.fiyatlar&&c.fiyatlar[p.id], qty(p.fiyat)+" (standart)")}</td></tr>`).join("")}
     </tbody></table></div><div class="row"><button class="btn" data-act="close">Vazgeç</button><button class="btn primary" data-act="custPricesSave" data-id="${c.id}">Fiyatları kaydet</button></div></div>`, true);
 }
@@ -726,7 +785,7 @@ function adminSms(){
   </section>
   <section class="stack"><div class="row" style="justify-content:space-between"><h2>Kime gönderilsin?</h2>
     <div class="row" style="gap:6px"><button class="btn sm" data-act="selAll">Tümü</button><button class="btn sm" data-act="selDebt">Borcu olanlar</button><button class="btn sm" data-act="selNone">Temizle</button></div></div>
-    <div class="tablewrap"><table><thead><tr><th style="width:44px"></th><th>Firma</th><th>Telefon</th><th class="r">Bakiye</th></tr></thead><tbody>
+    <div class="tablewrap"><table class="t-rcp"><thead><tr><th style="width:44px"></th><th>Firma</th><th>Telefon</th><th class="r">Bakiye</th></tr></thead><tbody>
     ${db.customers.map(c=>{ const b=balance(c.id); return `<tr><td><input type="checkbox" class="smsChk" id="chk-${c.id}" data-id="${c.id}" ${smsSel.has(c.id)?"checked":""} style="width:20px;height:20px"></td><td><label for="chk-${c.id}"><b>${esc(c.firma)}</b></label></td><td class="num small">${esc(c.telefon)}</td><td class="r num" style="color:${b>0.004?"var(--danger)":"var(--ok)"}">${money(b)}</td></tr>`; }).join("")}
     </tbody></table></div></section>
   <section class="stack"><h2>Önizleme</h2><div class="stack" id="smsPrev" style="gap:10px">${smsPreviews()}</div>
