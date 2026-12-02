@@ -326,10 +326,11 @@ function seed(){
 function defaultTemplates(){ return [
   {id:"t1", ad:"Sipariş bildirimi", metin:"Sayın {firma}, son siparişiniz {siparis} tutarı {siparis_tutari}'dir.[[ Mevcut bakiyeniz {onceki_bakiye} olup eklenen siparişiniz ile toplam {toplam_bakiye} olmuştur.]] Detay: {link} Haneden Sarma"},
   {id:"t2", ad:"Bakiye hatırlatma", metin:"Sayın {firma}, güncel bakiyeniz {toplam_bakiye}'dir. Ödemenizi kartla veya havaleyle panelinizden kolayca yapabilirsiniz: {link} Haneden Sarma"},
+  {id:"t4", ad:"Özel mesaj", ozel:true, metin:""},
   {id:"t3", ad:"Panel giriş bağlantısı", metin:"Sayın {firma}, Haneden Sarma müşteri paneliniz hazır. Siparişlerinizi ve bakiyenizi görmek için tek dokunuşla girin: {link} Bilgi: 0553 692 62 04"}
 ]; }
 let db;
-function load(){ try{ db = JSON.parse(localStorage.getItem(KEY)); }catch(e){ db=null; } if(!db||!db.customers) { db = seed(); save(); } if(!db.templates) db.templates=defaultTemplates(); if(!db.smsLog) db.smsLog=[]; if(!db.products) db.products=DEFAULT_PRODUCTS.map(x=>({...x})); }
+function load(){ try{ db = JSON.parse(localStorage.getItem(KEY)); }catch(e){ db=null; } if(!db||!db.customers) { db = seed(); save(); } if(!db.templates) db.templates=defaultTemplates(); if(!db.templates.some(t=>t.ozel)) db.templates.push(defaultTemplates().find(t=>t.ozel)); db.templates.sort((a,b)=>(a.ozel?1:0)-(b.ozel?1:0)); if(!db.smsLog) db.smsLog=[]; if(!db.products) db.products=DEFAULT_PRODUCTS.map(x=>({...x})); }
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(db)); }catch(e){} }
 let session = null;
 function loadSession(){ try{ session = JSON.parse(localStorage.getItem(SKEY)); }catch(e){ session=null; } }
@@ -749,37 +750,46 @@ function smsVars(c){
     siparis: last ? last.kalemler.map(k=>`${qty(k.miktar)} ${k.birim} ${k.ad}`).join(", ") : "-",
     siparis_tutari: smsTL(lt), onceki_bakiye: smsTL(prev), toplam_bakiye: smsTL(bal), bakiye: smsTL(bal) } };
 }
-function renderSms(text, c, link){
+function renderSms(text, c, link, ozel){
+  if(!c) return text.replace(/\[\[[\s\S]*?\]\]/g,"").replace(/\{\w+\}/g,"").replace(/ {2,}/g," ").trim();
+  if(ozel) text = "Sayın " + c.firma + ",\n" + text;
   const {prevPos, v} = smsVars(c);
   v.link = link || (text.includes("{link}") ? ensureToken(c) : "");
   return text.replace(/\[\[([\s\S]*?)\]\]/g, (_,inner)=> prevPos ? inner : "")
              .replace(/\{(\w+)\}/g, (m,k)=> k in v ? v[k] : m).replace(/ {2,}/g," ").trim();
 }
-function sendSms(cids, text){
+const isOzel = () => !!curTpl().ozel;
+const normTel = t => { let d = String(t).replace(/\D/g,""); if(d.startsWith("90")) d = d.slice(2); if(!d.startsWith("0")) d = "0"+d; return d; };
+const fmtTel = d => d.length===11 ? `${d.slice(0,4)} ${d.slice(4,7)} ${d.slice(7,9)} ${d.slice(9)}` : d;
+let smsExtra = [];
+function sendSms(cids, text, ozel, extras){
   let n = 0;
+  (extras||[]).forEach(tel=>{ db.smsLog.unshift({id:uid(), at:Date.now(), cid:null, firma:"Özel numara", telefon:fmtTel(tel), metin:renderSms(text,null), token:null}); n++; });
   cids.forEach(id=>{ const c = cust(id); if(!c) return;
     let link;
     if(text.includes("{link}")) link = ensureToken(c);
-    db.smsLog.unshift({id:uid(), at:Date.now(), cid:id, firma:c.firma, telefon:c.telefon, metin:renderSms(text, c, link), token:c.token && link ? c.token : null});
+    db.smsLog.unshift({id:uid(), at:Date.now(), cid:id, firma:c.firma, telefon:c.telefon, metin:renderSms(text, c, link, ozel), token:c.token && link ? c.token : null});
     n++; });
   db.smsLog = db.smsLog.slice(0,50); save(); return n;
 }
 const smsCount = t => { const len=[...t].length; return `${len} karakter · ${len<=155?1:Math.ceil(len/150)} SMS`; };
 function smsPreviews(){
   const text = tplDraft ?? curTpl().metin;
-  const sel = db.customers.filter(c=>smsSel.has(c.id));
-  if(!sel.length) return `<div class="card empty">Önizleme için yukarıdan en az bir müşteri seçin.</div>`;
-  return sel.map(c=>{ const t = renderSms(text,c); return `<div class="card stack" style="gap:8px;padding:14px"><div class="row" style="justify-content:space-between"><b>${esc(c.firma)}</b><span class="small muted num">${esc(c.telefon)}</span></div><div class="sms">${esc(t)}</div><span class="small muted num">${smsCount(t)}</span></div>`; }).join("");
+  const sel = db.customers.filter(c=>smsSel.has(c.id)), oz = isOzel(), ex = oz ? smsExtra : [];
+  if(!sel.length && !ex.length) return `<div class="card empty">Önizleme için ${oz?"bir müşteri seçin veya numara ekleyin":"yukarıdan en az bir müşteri seçin"}.</div>`;
+  if(oz && !text.trim()) return `<div class="card empty">Önizleme için mesaj metnini yazın.</div>`;
+  return ex.map(tel=>{ const t = renderSms(text,null); return `<div class="card stack" style="gap:8px;padding:14px"><div class="row" style="justify-content:space-between"><b>Özel numara</b><span class="small muted num">${fmtTel(tel)}</span></div><div class="sms">${esc(t)}</div><span class="small muted num">${smsCount(t)}</span></div>`; }).join("") + sel.map(c=>{ const t = renderSms(text,c,null,oz); return `<div class="card stack" style="gap:8px;padding:14px"><div class="row" style="justify-content:space-between"><b>${esc(c.firma)}</b><span class="small muted num">${esc(c.telefon)}</span></div><div class="sms">${esc(t)}</div><span class="small muted num">${smsCount(t)}</span></div>`; }).join("");
 }
 function adminSms(){
   const t = curTpl(); if(tplDraft===null) tplDraft = t.metin;
   const chips = ["firma","siparis","siparis_tutari","onceki_bakiye","toplam_bakiye","link"];
   return `<div class="stack" style="gap:22px">
   <section class="stack"><h2>Taslak seçin ve düzenleyin</h2>
-    <div class="paytabs" style="grid-template-columns:repeat(3,1fr)">${db.templates.map(x=>`<button type="button" class="${x.id===t.id?"on":""}" data-act="tpl" data-t="${x.id}">${esc(x.ad)}</button>`).join("")}</div>
+    <div class="paytabs" style="grid-template-columns:repeat(2,1fr)">${db.templates.map(x=>`<button type="button" class="${x.id===t.id?"on":""}" data-act="tpl" data-t="${x.id}">${esc(x.ad)}</button>`).join("")}</div>
     <label class="f">Taslak adı<input class="inp" id="tplName" value="${esc(t.ad)}"></label>
-    <label class="f">Mesaj metni<textarea class="inp" id="tplText">${esc(tplDraft)}</textarea></label>
-    <div class="small muted stack" style="gap:6px"><div class="row" style="gap:6px">Eklemek için dokunun: ${chips.map(k=>`<button type="button" class="pill neutral" style="border:0;cursor:pointer" data-act="chip" data-k="${k}">{${k}}</button>`).join("")}</div>
+    <label class="f">Mesaj metni<textarea class="inp" id="tplText" placeholder="${t.ozel?"Mesajınızı yazın. Örn: Yarın bayram nedeniyle teslimat yapılmayacaktır.":""}">${esc(tplDraft)}</textarea></label>
+    ${t.ozel?`<div class="note small">Müşteri seçerseniz mesajın başına otomatik olarak <b>"Sayın Firma Adı,"</b> eklenir. Elle girdiğiniz numaralara mesaj olduğu gibi gider.</div>`:""}
+    <div class="small muted stack" style="gap:6px" ${t.ozel?"hidden":""}><div class="row" style="gap:6px">Eklemek için dokunun: ${chips.map(k=>`<button type="button" class="pill neutral" style="border:0;cursor:pointer" data-act="chip" data-k="${k}">{${k}}</button>`).join("")}</div>
     <p><b>[[ ]]</b> içine yazılan kısım sadece müşterinin bir önceki bakiyesi varsa mesaja eklenir. <b>{link}</b> her müşteriye özel, tek kullanımlık giriş bağlantısı olur.</p></div>
     <div class="row"><button class="btn primary sm" data-act="tplSave">Taslağı kaydet</button><button class="btn sm" data-act="tplDefault">Varsayılan metne dön</button></div>
   </section>
@@ -787,15 +797,22 @@ function adminSms(){
     <div class="row" style="gap:6px"><button class="btn sm" data-act="selAll">Tümü</button><button class="btn sm" data-act="selDebt">Borcu olanlar</button><button class="btn sm" data-act="selNone">Temizle</button></div></div>
     <div class="tablewrap"><table class="t-rcp"><thead><tr><th style="width:44px"></th><th>Firma</th><th>Telefon</th><th class="r">Bakiye</th></tr></thead><tbody>
     ${db.customers.map(c=>{ const b=balance(c.id); return `<tr><td><input type="checkbox" class="smsChk" id="chk-${c.id}" data-id="${c.id}" ${smsSel.has(c.id)?"checked":""} style="width:20px;height:20px"></td><td><label for="chk-${c.id}"><b>${esc(c.firma)}</b></label></td><td class="num small">${esc(c.telefon)}</td><td class="r num" style="color:${b>0.004?"var(--danger)":"var(--ok)"}">${money(b)}</td></tr>`; }).join("")}
-    </tbody></table></div></section>
+    </tbody></table></div>
+    ${t.ozel?`<div class="card stack" style="gap:10px"><h3>Özel numaraya gönder</h3>
+      <div class="row" style="flex-wrap:nowrap;gap:8px"><input class="inp num" id="extraTel" inputmode="tel" placeholder="05xx xxx xx xx"><button type="button" class="btn" data-act="extraAdd">Ekle</button></div>
+      <div id="extraErr"></div>
+      <div class="row" style="gap:6px">${smsExtra.map((tel,i)=>`<span class="pill neutral num" style="display:inline-flex;align-items:center;gap:6px;padding:6px 10px">${fmtTel(tel)}<button type="button" data-act="extraRm" data-i="${i}" aria-label="Numarayı kaldır" style="border:0;background:none;cursor:pointer;color:inherit;font-size:15px;line-height:1">×</button></span>`).join("")||`<span class="small muted">Henüz numara eklenmedi.</span>`}</div></div>`:""}
+  </section>
   <section class="stack"><h2>Önizleme</h2><div class="stack" id="smsPrev" style="gap:10px">${smsPreviews()}</div>
-    <button class="btn gold" data-act="smsSend" id="smsSendBtn" ${smsSel.size?"":"disabled"}>${smsSel.size?`Seçilen ${smsSel.size} müşteriye gönder`:"Müşteri seçin"}</button>
+    <button class="btn gold" data-act="smsSend" id="smsSendBtn" ${smsTotal()?"":"disabled"}>${sendLabel()}</button>
     <p class="small muted">Deneme sürümü: SMS gerçekten gitmez, aşağıdaki gönderim geçmişine yazılır. SMS firması bağlandığında aynı düğme gerçek gönderim yapar.</p></section>
   <section class="stack"><h2>Gönderim geçmişi</h2>
     ${db.smsLog.length ? db.smsLog.slice(0,20).map(l=>`<div class="card stack" style="gap:6px;padding:14px"><div class="row" style="justify-content:space-between"><b>${esc(l.firma)}</b><span class="small muted num">${esc(l.telefon)} · ${new Date(l.at).toLocaleString("tr-TR",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}</span></div><div class="small" style="white-space:pre-wrap;word-break:break-word">${esc(l.metin)}</div>${l.token?`<div><a class="btn sm" href="#tek-${l.token}">Müşteri gibi bağlantıyı aç</a></div>`:""}</div>`).join("") : `<div class="card empty">Henüz SMS gönderilmedi.</div>`}
   </section></div>`;
 }
-function refreshSms(){ const p=$("#smsPrev"); if(p) p.innerHTML = smsPreviews(); const b=$("#smsSendBtn"); if(b){ b.disabled=!smsSel.size; b.textContent = smsSel.size?`Seçilen ${smsSel.size} müşteriye gönder`:"Müşteri seçin"; } }
+const smsTotal = () => smsSel.size + (isOzel() ? smsExtra.length : 0);
+const sendLabel = () => smsTotal() ? `${smsTotal()} kişiye SMS gönder` : (isOzel() ? "Müşteri seçin veya numara ekleyin" : "Müşteri seçin");
+function refreshSms(){ const p=$("#smsPrev"); if(p) p.innerHTML = smsPreviews(); const b=$("#smsSendBtn"); if(b){ b.disabled=!smsTotal(); b.textContent = sendLabel(); } }
 function afterSaleSms(o){
   const c = cust(o.cid), t = db.templates.find(x=>x.id==="t1") || db.templates[0];
   modal(mhead("Müşteriye SMS gönderilsin mi?", `${esc(c.firma)} · <span class="num">${esc(c.telefon)}</span>`) + `<div class="stack">
@@ -852,7 +869,9 @@ document.addEventListener("click", async e=>{
     case "selAll": smsSel = new Set(db.customers.map(c=>c.id)); route(); break;
     case "selDebt": smsSel = new Set(db.customers.filter(c=>balance(c.id)>0.004).map(c=>c.id)); route(); break;
     case "selNone": smsSel = new Set(); route(); break;
-    case "smsSend": { const n = sendSms([...smsSel], tplDraft ?? curTpl().metin); smsSel = new Set(); route(); toast(`${n} SMS gönderildi (deneme)`); break; }
+    case "smsSend": { const text = tplDraft ?? curTpl().metin, oz = isOzel(); if(oz && !text.trim()){ toast("Önce mesaj metnini yazın"); break; } const n = sendSms([...smsSel], text, oz, oz ? smsExtra : []); smsSel = new Set(); if(oz) smsExtra = []; route(); toast(`${n} SMS gönderildi (deneme)`); break; }
+    case "extraAdd": { const d = normTel($("#extraTel").value); if(!/^05\d{9}$/.test(d)){ $("#extraErr").innerHTML = `<div class="err">Numarayı 05xx xxx xx xx şeklinde yazın.</div>`; break; } if(!smsExtra.includes(d)) smsExtra.push(d); route(); break; }
+    case "extraRm": smsExtra.splice(+t.dataset.i,1); route(); break;
     case "saleSmsSend": { const tt = db.templates.find(x=>x.id==="t1") || db.templates[0]; sendSms([c.id], tt.metin); closeModal(); toast("SMS gönderildi (deneme)"); break; }
     case "genPw": $("#ncS").value = pw(); break;
     case "resetPw": c.sifre = pw(); c.ilkGiris = true; save(); toast("Yeni şifre: "+c.sifre); smsModal(c); break;
@@ -879,7 +898,7 @@ document.addEventListener("input", e=>{
   if(el.id==="tplText"){ tplDraft = el.value; refreshSms(); }
 });
 document.addEventListener("change", e=>{ if(e.target.classList.contains("prepChk")){ e.target.checked ? prepEx.delete(e.target.dataset.id) : prepEx.add(e.target.dataset.id); const n=db.orders.filter(o=>o.durum==="Hazırlanıyor"&&!prepEx.has(o.id)).length, b=document.querySelector('[data-act="prepDeliver"]'); if(b){ b.disabled=!n; b.textContent = n?`Seçilen ${n} siparişi teslim edildi olarak işaretle`:"Sipariş seçin"; } } if(e.target.classList.contains("smsChk")){ e.target.checked ? smsSel.add(e.target.dataset.id) : smsSel.delete(e.target.dataset.id); refreshSms(); } if(e.target.id==="tcCid") showTcBal(); if(e.target.id==="saleCid"){ saleCid=e.target.value; repriceLines(); } });
-document.addEventListener("keydown", e=>{ if(e.key==="Escape") closeModal(); if(e.key==="Enter" && e.target.matches && e.target.matches(".clickrow")) e.target.click(); });
+document.addEventListener("keydown", e=>{ if(e.key==="Escape") closeModal(); if(e.key==="Enter" && e.target.matches && e.target.matches(".clickrow")) e.target.click(); if(e.key==="Enter" && e.target.id==="extraTel"){ e.preventDefault(); document.querySelector('[data-act="extraAdd"]').click(); } });
 
 document.addEventListener("submit", e=>{
   e.preventDefault();
