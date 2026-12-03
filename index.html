@@ -343,7 +343,9 @@ const orderTotal = o => o.kalemler.reduce((a,k)=>a+num(k.miktar)*num(k.fiyat),0)
 const custOrders = id => db.orders.filter(o=>o.cid===id).sort((a,b)=>b.tarih.localeCompare(a.tarih)||b.no-a.no);
 const custPays = id => db.payments.filter(p=>p.cid===id).sort((a,b)=>b.tarih.localeCompare(a.tarih));
 const live = o => o.durum!=="İptal";
-const balance = id => custOrders(id).filter(live).reduce((a,o)=>a+orderTotal(o),0) - custPays(id).reduce((a,p)=>a+num(p.tutar),0);
+const counted = o => o.durum==="Teslim edildi";
+const prepOrders = id => custOrders(id).filter(o=>o.durum==="Hazırlanıyor");
+const balance = id => custOrders(id).filter(counted).reduce((a,o)=>a+orderTotal(o),0) - custPays(id).reduce((a,p)=>a+num(p.tutar),0);
 const me = () => session && session.role==="customer" ? cust(session.id) : null;
 const isAdmin = () => session && session.role==="admin";
 
@@ -466,7 +468,8 @@ function balanceCard(c, withBtn=true){
   const b = balance(c.id), lp = custPays(c.id)[0];
   const label = b>0.004 ? "Güncel borcunuz" : b<-0.004 ? "Alacağınız (fazla ödeme)" : "Borcunuz bulunmuyor";
   return `<div class="balance"><div><div class="lbl">${label}</div><div class="amt num">${money(Math.abs(b))}</div>
-    <div class="meta">${lp?`Son ödemeniz: ${fdate(lp.tarih)}, <span class="num">${money(lp.tutar)}</span>`:"Henüz ödeme kaydı yok"}</div></div>
+    <div class="meta">${lp?`Son ödemeniz: ${fdate(lp.tarih)}, <span class="num">${money(lp.tutar)}</span>`:"Henüz ödeme kaydı yok"}</div>
+    ${prepOrders(c.id).length?`<div class="meta" style="opacity:1;margin-top:10px;background:rgba(255,255,255,.14);padding:8px 10px;border-radius:8px">Hazırlanan ${prepOrders(c.id).length} siparişiniz (<span class="num">${money(prepOrders(c.id).reduce((a,o)=>a+orderTotal(o),0))}</span>) teslim edilince bakiyenize eklenecek.</div>`:""}</div>
     ${withBtn && b>0.004 ? `<a class="btn gold" href="#odeme">Ödeme yap</a>`:""}</div>`;
 }
 function orderCard(o, open){
@@ -482,7 +485,7 @@ function orderCard(o, open){
 function custHome(c){
   const os = custOrders(c.id);
   const monthStart = today().slice(0,7);
-  const thisMonth = os.filter(o=>live(o)&&o.tarih.startsWith(monthStart)).reduce((a,o)=>a+orderTotal(o),0);
+  const thisMonth = os.filter(o=>counted(o)&&o.tarih.startsWith(monthStart)).reduce((a,o)=>a+orderTotal(o),0);
   const kg = os.reduce((a,o)=>a+o.kalemler.filter(k=>k.birim==="kg").reduce((s,k)=>s+num(k.miktar),0),0);
   return `<div class="stack" style="gap:18px">${balanceCard(c)}
     <div class="tiles">
@@ -499,7 +502,7 @@ function custOrdersView(c){
   return `<div class="stack" style="gap:10px"><p class="muted small">Bir siparişin ayrıntısını görmek için üzerine dokunun.</p>${os.map(o=>orderCard(o,false)).join("") || `<div class="card empty">Henüz sipariş yok.</div>`}</div>`;
 }
 function ledgerRows(cid){
-  const ev = [...db.orders.filter(o=>o.cid===cid&&live(o)).map(o=>({ref:"o:"+o.id, tarih:o.tarih, k:0, ack:`Sipariş #${o.no} · ${o.kalemler.length} kalem`, borc:orderTotal(o), alacak:0})),
+  const ev = [...db.orders.filter(o=>o.cid===cid&&counted(o)).map(o=>({ref:"o:"+o.id, tarih:o.tarih, k:0, ack:`Sipariş #${o.no} · ${o.kalemler.length} kalem`, borc:orderTotal(o), alacak:0})),
               ...db.payments.filter(p=>p.cid===cid).map(p=>({ref:"p:"+p.id, tarih:p.tarih, k:1, ack:`Ödeme · ${payLabel(p)}`, borc:0, alacak:num(p.tutar)}))]
     .sort((a,b)=>a.tarih.localeCompare(b.tarih)||a.k-b.k);
   let run=0; ev.forEach(e=>{ run += e.borc - e.alacak; e.bakiye = run; });
@@ -599,7 +602,7 @@ function prepPanel(){
 function adminCustomers(){
   const totalDebt = db.customers.reduce((a,c)=>a+Math.max(0,balance(c.id)),0);
   const m = today().slice(0,7);
-  const monthSales = db.orders.filter(o=>live(o)&&o.tarih.startsWith(m)).reduce((a,o)=>a+orderTotal(o),0);
+  const monthSales = db.orders.filter(o=>counted(o)&&o.tarih.startsWith(m)).reduce((a,o)=>a+orderTotal(o),0);
   const rows = db.customers.map(c=>{
     const b = balance(c.id), last = custOrders(c.id)[0];
     return `<tr>
@@ -685,15 +688,85 @@ function smsModal(c){
     <div class="row"><button class="btn" data-act="copySms">Metni kopyala</button><a class="btn primary" href="#tek-${c.token}">Bu tarayıcıda bağlantıyı dene</a></div>
   </div>`);
 }
+let det = {cid:null, tab:"siparis", per:"", from:"", to:""};
+const TR_AY = ["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
+function monthOpts(){ const out=[], d=new Date(); d.setDate(1); for(let i=0;i<12;i++){ out.push({v:"m-"+iso(d).slice(0,7), t:TR_AY[d.getMonth()]+" "+d.getFullYear()}); d.setMonth(d.getMonth()-1); } return out; }
+function detRange(){
+  if(det.per==="tumu") return ["0000-01-01","9999-12-31"];
+  if(det.per==="ozel") return [det.from||"0000-01-01", det.to||"9999-12-31"];
+  const ym = (det.per||"m-"+today().slice(0,7)).slice(2), [y,m] = ym.split("-").map(Number);
+  return [ym+"-01", iso(new Date(y, m, 0))];
+}
+const inRange = (d,[a,b]) => d>=a && d<=b;
+function rangeLabel(r){ if(det.per==="tumu") return "Tüm zamanlar"; const f = x => x.startsWith("0000")||x.startsWith("9999") ? "…" : fdate(x); return `${f(r[0])} – ${f(r[1])}`; }
+function periodLedger(cid, r){
+  const asc = ledgerRows(cid).slice().reverse();
+  const before = asc.filter(e=>e.tarih<r[0]); const open = before.length ? before[before.length-1].bakiye : 0;
+  const rows = asc.filter(e=>inRange(e.tarih,r));
+  return {open, rows, close: rows.length ? rows[rows.length-1].bakiye : open};
+}
+function prepBlock(c){
+  const ps = prepOrders(c.id); if(!ps.length) return "";
+  return `<div class="note small" style="background:var(--oil-soft)"><b>Uyarı:</b> ${ps.length} hazırlanan sipariş var (<b class="num">${money(ps.reduce((a,o)=>a+orderTotal(o),0))}</b>). Henüz teslim edilmediği için bakiyeye ve hesap hareketlerine <b>eklenmedi</b>. Teslim edildi olarak işaretlenince eklenir.</div>`;
+}
 function detailModal(c){
-  const b = balance(c.id);
+  c = c || cust(det.cid); if(!c) return;
+  if(det.cid!==c.id) det = {cid:c.id, tab:"siparis", per:"m-"+today().slice(0,7), from:"", to:""};
+  const b = balance(c.id), r = detRange();
+  const os = custOrders(c.id).filter(o=>o.durum!=="Hazırlanıyor" && inRange(o.tarih,r));
+  const osTot = os.filter(counted).reduce((a,o)=>a+orderTotal(o),0);
+  const L = periodLedger(c.id, r);
+  const per = det.per;
+  const filt = `<div class="row" style="gap:8px;align-items:end">
+      <label class="f" style="flex:1;min-width:160px">Dönem<select class="inp" id="detPer">${monthOpts().map(o=>`<option value="${o.v}" ${per===o.v?"selected":""}>${o.t}</option>`).join("")}<option value="ozel" ${per==="ozel"?"selected":""}>Tarih aralığı seç</option><option value="tumu" ${per==="tumu"?"selected":""}>Tüm zamanlar</option></select></label>
+      ${per==="ozel"?`<label class="f" style="flex:1;min-width:130px">Başlangıç<input class="inp" type="date" id="detFrom" value="${det.from}"></label><label class="f" style="flex:1;min-width:130px">Bitiş<input class="inp" type="date" id="detTo" value="${det.to}"></label>`:""}
+      <button class="btn" data-act="detDownload" style="flex:none">⬇ Excel olarak indir</button></div>`;
+  const tabs = `<nav class="tabs" style="margin:0">${[["siparis","Siparişler"],["hareket","Hesap hareketleri"]].map(([k,t])=>`<button data-act="detTab" data-t="${k}" class="${det.tab===k?"on":""}">${t}</button>`).join("")}</nav>`;
+  let body;
+  if(det.tab==="siparis"){
+    const ps = prepOrders(c.id);
+    body = `${ps.length?`<section class="stack" style="gap:8px"><h3>Hazırlanan siparişler (bakiyeye eklenmedi)</h3>${prepBlock(c)}${ps.map(o=>orderCard(o,false)).join("")}</section>`:""}
+      <section class="stack" style="gap:8px"><div class="row" style="justify-content:space-between"><h3>Siparişler · ${rangeLabel(r)}</h3><span class="small muted num">${os.length} sipariş · ${money(osTot)}</span></div>
+      ${os.map(o=>orderCard(o,false)).join("") || `<div class="card empty">Bu dönemde sipariş yok.</div>`}</section>`;
+  } else {
+    body = `${prepBlock(c)}<section class="stack" style="gap:8px"><h3>Hesap hareketleri · ${rangeLabel(r)}</h3>
+      <div class="tablewrap"><table class="t-led"><thead><tr><th>Tarih</th><th>Açıklama</th><th class="r">Borç</th><th class="r">Ödeme</th><th class="r">Bakiye</th></tr></thead><tbody>
+      ${det.per==="tumu"?"":`<tr><td class="num">${r[0].startsWith("0000")?"":fdate(r[0])}</td><td><b>Devreden bakiye</b></td><td></td><td></td><td class="r num"><b>${money(L.open)}</b></td></tr>`}
+      ${L.rows.map(e=>`<tr class="clickrow" data-act="ledgerOpen" data-ref="${e.ref}" tabindex="0"><td class="num" style="white-space:nowrap">${fdate(e.tarih)}</td><td><span style="color:var(--leaf);font-weight:600">${esc(e.ack)}</span> <span class="muted">›</span></td><td class="r num">${e.borc?money(e.borc):""}</td><td class="r num" style="color:var(--ok)">${e.alacak?money(e.alacak):""}</td><td class="r num"><b>${money(e.bakiye)}</b></td></tr>`).join("")}
+      ${L.rows.length?"":`<tr><td></td><td class="muted">Bu dönemde hareket yok.</td><td></td><td></td><td></td></tr>`}
+      </tbody></table></div>
+      <div class="total-bar" style="font-size:15px"><span>Dönem sonu bakiye</span><span class="num">${money(L.close)}</span></div></section>`;
+  }
   modal(mhead(esc(c.firma), `${esc(c.yetkili)} · <span class="num">${esc(c.telefon)}</span>`) + `<div class="stack">
-    <div class="row" style="justify-content:space-between"><div><div class="eyebrow">Bakiye</div><div class="num" style="font-family:var(--display);font-size:1.6rem;font-weight:700;color:${b>0.004?"var(--danger)":"var(--ok)"}">${money(b)}</div></div>
-    <div class="row"><button class="btn sm" data-act="newSale" data-id="${c.id}">Satış gir</button><button class="btn sm" data-act="newPay" data-id="${c.id}">Tahsilat gir</button><button class="btn sm" data-act="smsOne" data-id="${c.id}">SMS gönder</button><button class="btn sm" data-act="sms" data-id="${c.id}">Giriş linki</button><button class="btn sm" data-act="custPrices" data-id="${c.id}">Özel fiyatlar</button><button class="btn sm" data-act="resetPw" data-id="${c.id}">Şifre sıfırla</button></div></div>
+    <div class="row" style="justify-content:space-between"><div><div class="eyebrow">Güncel bakiye</div><div class="num" style="font-family:var(--display);font-size:1.6rem;font-weight:700;color:${b>0.004?"var(--danger)":"var(--ok)"}">${money(b)}</div></div>
+    <div class="row" style="gap:6px"><button class="btn sm" data-act="newSale" data-id="${c.id}">Satış gir</button><button class="btn sm" data-act="newPay" data-id="${c.id}">Tahsilat gir</button><button class="btn sm" data-act="smsOne" data-id="${c.id}">SMS gönder</button><button class="btn sm" data-act="sms" data-id="${c.id}">Giriş linki</button><button class="btn sm" data-act="custPrices" data-id="${c.id}">Özel fiyatlar</button><button class="btn sm" data-act="resetPw" data-id="${c.id}">Şifre sıfırla</button></div></div>
     ${c.ilkGiris?`<div class="note small">Müşteri henüz şifresini değiştirmedi. Başlangıç şifresi: <b class="num">${esc(c.sifre)}</b></div>`:""}
-    <h3>Hesap hareketleri</h3>${ledgerTable(c.id)}
-    <h3>Siparişler</h3><div class="stack" style="gap:8px">${custOrders(c.id).map(o=>orderCard(o,false)).join("")||`<p class="muted small">Sipariş yok.</p>`}</div>
+    ${tabs}${filt}${body}
   </div>`, true);
+}
+const csvDate = d => d ? d.split("-").reverse().join(".") : "";
+const csvNum = n => (Math.round((+n||0)*100)/100).toFixed(2).replace(".",",");
+const csvCell = v => { const t = String(v??""); return /[;"\n]/.test(t) ? '"'+t.replace(/"/g,'""')+'"' : t; };
+function downloadStatement(c){
+  const r = detRange(), L = periodLedger(c.id, r), rows = [];
+  const add = (...a) => rows.push(a.map(csvCell).join(";"));
+  add("Haneden Sarma - Hesap ve sipariş dökümü"); add("Firma", c.firma); add("Dönem", rangeLabel(r)); add("Hazırlanma tarihi", fdate(today())); add("Güncel bakiye", csvNum(balance(c.id))); add("");
+  add("HESAP HAREKETLERİ"); add("Tarih","Açıklama","Borç","Ödeme","Bakiye");
+  if(det.per!=="tumu") add(r[0].startsWith("0000")?"":csvDate(r[0]), "Devreden bakiye", "", "", csvNum(L.open));
+  L.rows.forEach(e=>add(csvDate(e.tarih), e.ack, e.borc?csvNum(e.borc):"", e.alacak?csvNum(e.alacak):"", csvNum(e.bakiye)));
+  add("", "Dönem sonu bakiye", "", "", csvNum(L.close)); add("");
+  const line = o => o.kalemler.forEach(k=>add(csvDate(o.tarih), o.no, o.durum, k.ad, String(k.miktar).replace(".",","), k.birim, csvNum(k.fiyat), csvNum(num(k.miktar)*num(k.fiyat))));
+  add("SİPARİŞLER"); add("Tarih","Sipariş No","Durum","Ürün","Miktar","Birim","Birim Fiyat","Tutar");
+  custOrders(c.id).filter(o=>o.durum!=="Hazırlanıyor" && inRange(o.tarih,r)).slice().reverse().forEach(line);
+  const ps = prepOrders(c.id);
+  if(ps.length){ add(""); add("HAZIRLANAN SİPARİŞLER (bakiyeye eklenmedi)"); add("Tarih","Sipariş No","Durum","Ürün","Miktar","Birim","Birim Fiyat","Tutar"); ps.forEach(line); }
+  const slug = c.firma.replace(/[çÇğĞıİöÖşŞüÜ]/g, ch=>({ç:"c",Ç:"C",ğ:"g",Ğ:"G",ı:"i",İ:"I",ö:"o",Ö:"O",ş:"s",Ş:"S",ü:"u",Ü:"U"}[ch])).replace(/[^A-Za-z0-9]+/g,"-").replace(/^-|-$/g,"");
+  const name = `${slug}_dokum_${det.per==="tumu"?"tum":r[0].replace(/^0000.*/,"bas")+"_"+r[1].replace(/^9999.*/,"bugun")}.csv`;
+  try{
+    const blob = new Blob(["\ufeff"+rows.join("\r\n")], {type:"text/csv;charset=utf-8"});
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+    toast("Dosya indiriliyor: " + name);
+  }catch(e){ toast("İndirme bu tarayıcıda engellendi"); }
 }
 function newCustModal(err, v={}){
   modal(mhead("Yeni müşteri","Firma adı aynı zamanda kullanıcı adıdır.") + `<form class="stack" id="custForm">${err?`<div class="err">${err}</div>`:""}
@@ -744,7 +817,7 @@ let smsTplId = "t1", smsSel = new Set(), tplDraft = null;
 const smsTL = n => new Intl.NumberFormat("tr-TR",{maximumFractionDigits:2}).format(Math.round((+n||0)*100)/100) + " TL";
 const curTpl = () => db.templates.find(t=>t.id===smsTplId) || db.templates[0];
 function smsVars(c){
-  const last = custOrders(c.id).filter(live)[0], bal = balance(c.id), lt = last ? orderTotal(last) : 0, prev = bal - lt;
+  const last = custOrders(c.id).filter(counted)[0], bal = balance(c.id), lt = last ? orderTotal(last) : 0, prev = bal - lt;
   return { prevPos: prev > 0.004, v: {
     firma: c.firma, yetkili: c.yetkili,
     siparis: last ? last.kalemler.map(k=>`${qty(k.miktar)} ${k.birim} ${k.ad}`).join(", ") : "-",
@@ -837,7 +910,9 @@ document.addEventListener("click", async e=>{
     case "payFill": $("#payAmt").value = (+t.dataset.v).toFixed(2).replace(".",","); break;
     case "havaleBildir": toast("Bildiriminiz alındı. Ödeme hesabınıza işlendiğinde bakiyeniz güncellenir."); break;
     case "atab": adminTab = t.dataset.t; route(); break;
-    case "detail": detailModal(c); break;
+    case "detail": det.cid=null; detailModal(c); break;
+    case "detTab": det.tab = t.dataset.t; detailModal(); break;
+    case "detDownload": downloadStatement(cust(det.cid)); break;
     case "sms": smsModal(c); break;
     case "newSale": saleCid = c.id; saleLines=[]; saleEditId=null; adminTab="satis"; route(); break;
     case "newPay": adminTab="tahsilat"; route(); $("#tcCid").value=c.id; showTcBal(); break;
@@ -897,7 +972,7 @@ document.addEventListener("input", e=>{
   if(el.id==="saleCid"){ saleCid = el.value; repriceLines(); }
   if(el.id==="tplText"){ tplDraft = el.value; refreshSms(); }
 });
-document.addEventListener("change", e=>{ if(e.target.classList.contains("prepChk")){ e.target.checked ? prepEx.delete(e.target.dataset.id) : prepEx.add(e.target.dataset.id); const n=db.orders.filter(o=>o.durum==="Hazırlanıyor"&&!prepEx.has(o.id)).length, b=document.querySelector('[data-act="prepDeliver"]'); if(b){ b.disabled=!n; b.textContent = n?`Seçilen ${n} siparişi teslim edildi olarak işaretle`:"Sipariş seçin"; } } if(e.target.classList.contains("smsChk")){ e.target.checked ? smsSel.add(e.target.dataset.id) : smsSel.delete(e.target.dataset.id); refreshSms(); } if(e.target.id==="tcCid") showTcBal(); if(e.target.id==="saleCid"){ saleCid=e.target.value; repriceLines(); } });
+document.addEventListener("change", e=>{ if(e.target.id==="detPer"){ det.per=e.target.value; detailModal(); return; } if(e.target.id==="detFrom"||e.target.id==="detTo"){ det[e.target.id==="detFrom"?"from":"to"]=e.target.value; detailModal(); return; } if(e.target.classList.contains("prepChk")){ e.target.checked ? prepEx.delete(e.target.dataset.id) : prepEx.add(e.target.dataset.id); const n=db.orders.filter(o=>o.durum==="Hazırlanıyor"&&!prepEx.has(o.id)).length, b=document.querySelector('[data-act="prepDeliver"]'); if(b){ b.disabled=!n; b.textContent = n?`Seçilen ${n} siparişi teslim edildi olarak işaretle`:"Sipariş seçin"; } } if(e.target.classList.contains("smsChk")){ e.target.checked ? smsSel.add(e.target.dataset.id) : smsSel.delete(e.target.dataset.id); refreshSms(); } if(e.target.id==="tcCid") showTcBal(); if(e.target.id==="saleCid"){ saleCid=e.target.value; repriceLines(); } });
 document.addEventListener("keydown", e=>{ if(e.key==="Escape") closeModal(); if(e.key==="Enter" && e.target.matches && e.target.matches(".clickrow")) e.target.click(); if(e.key==="Enter" && e.target.id==="extraTel"){ e.preventDefault(); document.querySelector('[data-act="extraAdd"]').click(); } });
 
 document.addEventListener("submit", e=>{
@@ -954,7 +1029,7 @@ document.addEventListener("submit", e=>{
     const c = cust(cid); c.fiyatlar = c.fiyatlar || {}; let saved = 0;
     o.kalemler.forEach(k=>{ const p = prodByName(k.ad); if(p && custPrice(c,p).fiyat !== k.fiyat){ c.fiyatlar[p.id] = k.fiyat; saved++; } });
     if(!editing) db.orders.push(o); save(); saleLines=[]; saleCid=""; saleEditId=null; adminTab="musteriler"; route();
-    toast(`Sipariş #${o.no} ${editing?"güncellendi":"kaydedildi"}: ${money(orderTotal(o))}` + (saved?` · ${saved} yeni fiyat firmaya kaydedildi`:"")); if(!editing && live(o)) afterSaleSms(o);
+    toast(`Sipariş #${o.no} ${editing?"güncellendi":"kaydedildi"}: ${money(orderTotal(o))}` + (saved?` · ${saved} yeni fiyat firmaya kaydedildi`:"")); if(!editing && counted(o)) afterSaleSms(o);
   }
   if(f==="prodForm"){
     const ad=$("#npAd").value.trim().replace(/\s+/g," "), fy=num($("#npFiyat").value);
